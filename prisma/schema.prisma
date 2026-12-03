@@ -1,0 +1,108 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Admin {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Election {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  date        String
+  status      String   @default("OPEN") // DRAFT, OPEN, PAUSED, CLOSED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  floors   Floor[]
+  projects Project[]
+  ballots  Ballot[]
+  voters   Voter[]
+}
+
+model Floor {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  order       Int      @default(0)
+  electionId  String
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  projects         Project[]
+  ballotSelections BallotSelection[]
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  title       String
+  teamName    String?
+  booth       String?
+  description String?
+  symbol      String?  @default("laptop")
+  floorId     String
+  floor       Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  electionId  String
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  ballotSelections BallotSelection[]
+}
+
+model Voter {
+  id         String    @id @default(uuid())
+  name       String
+  phone      String
+  type       String    // STUDENT, PARENTS_GUARDIANS, TEACHER_STAFF, VISITORS
+  code       String    @unique
+  hasVoted   Boolean   @default(false)
+  votedAt    DateTime?
+  expiresAt  DateTime
+  electionId String
+  election   Election  @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  ballot Ballot?
+}
+
+model Ballot {
+  id         String   @id @default(uuid())
+  electionId String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  voterId    String?  @unique
+  voter      Voter?   @relation(fields: [voterId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  selections BallotSelection[]
+}
+
+model BallotSelection {
+  id        String   @id @default(uuid())
+  ballotId  String
+  ballot    Ballot   @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  floorId   String
+  floor     Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ballotId, floorId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  eventType   String
+  description String
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+}
