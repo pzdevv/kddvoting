@@ -53,6 +53,7 @@ interface ProjectItem {
   booth?: string | null;
   description?: string | null;
   symbol?: string | null;
+  imageUrl?: string | null;
 }
 
 interface FloorItem {
@@ -275,7 +276,7 @@ export default function FloorKioskPage() {
         )}
       </header>
 
-      <main className="relative z-10 flex-1 flex flex-col justify-center max-w-4xl mx-auto w-full py-2">
+      <main className="relative z-10 flex-1 flex flex-col justify-center max-w-5xl mx-auto w-full py-2">
         {view === 'loading' && (
           <div className="text-center py-20 text-slate-500 text-sm font-medium">
             Loading...
@@ -367,7 +368,7 @@ export default function FloorKioskPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {floor.projects.map((proj) => {
                 const isSelected = selectedProjectId === proj.id;
                 return (
@@ -378,61 +379,88 @@ export default function FloorKioskPage() {
                       setErrorMsg(null);
                       setSelectedProjectId((prev) => (prev === proj.id ? null : proj.id));
                     }}
-                    className={`text-left p-5 rounded-xl border-2 transition-all cursor-pointer touch-manipulation flex flex-col justify-between gap-3 bg-white/95 backdrop-blur-sm ${
+                    className={`text-left rounded-xl border-2 transition-all cursor-pointer touch-manipulation flex flex-col justify-between overflow-hidden bg-white/95 backdrop-blur-sm ${
                       isSelected
-                        ? 'border-blue-600 shadow-sm ring-2 ring-blue-600/15'
-                        : 'border-slate-200 hover:border-slate-400'
+                        ? 'border-blue-600 shadow-md ring-2 ring-blue-600/20'
+                        : 'border-slate-200 hover:border-slate-400 shadow-xs'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className={`w-11 h-11 rounded-lg border flex items-center justify-center shrink-0 ${
-                            isSelected
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'bg-white border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          <ProjectSymbolIcon symbol={proj.symbol} className="w-5 h-5" />
+                    <div className="w-full">
+                      {proj.imageUrl ? (
+                        <div className="relative w-full h-48 sm:h-52 bg-slate-100 border-b border-slate-200 overflow-hidden">
+                          <img
+                            src={proj.imageUrl}
+                            alt={proj.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div
+                            className={`absolute top-3 right-3 w-8 h-8 rounded-md border-2 flex items-center justify-center shadow-xs ${
+                              isSelected
+                                ? 'bg-blue-600 border-blue-600 text-white'
+                                : 'bg-white/90 border-slate-300 text-transparent'
+                            }`}
+                          >
+                            <Check className="w-4 h-4" weight="bold" />
+                          </div>
                         </div>
+                      ) : null}
 
-                        <div className="min-w-0">
-                          <h3 className="text-base font-bold text-slate-900 leading-snug">
-                            {proj.title}
-                          </h3>
-                          {(proj.teamName || proj.booth) && (
-                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mt-1">
-                              {proj.teamName && (
-                                <span className="inline-flex items-center gap-1">
-                                  <Users className="w-3.5 h-3.5" />
-                                  {proj.teamName}
-                                </span>
+                      <div className="p-5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            {!proj.imageUrl && (
+                              <div
+                                className={`w-12 h-12 rounded-lg border flex items-center justify-center shrink-0 ${
+                                  isSelected
+                                    ? 'bg-blue-600 border-blue-600 text-white'
+                                    : 'bg-white border-slate-200 text-slate-700'
+                                }`}
+                              >
+                                <ProjectSymbolIcon symbol={proj.symbol} className="w-6 h-6" />
+                              </div>
+                            )}
+
+                            <div className="min-w-0">
+                              <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                                {proj.title}
+                              </h3>
+                              {(proj.teamName || proj.booth) && (
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1">
+                                  {proj.teamName && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Users className="w-3.5 h-3.5" />
+                                      {proj.teamName}
+                                    </span>
+                                  )}
+                                  {proj.booth && (
+                                    <span className="inline-flex items-center gap-1 font-mono">
+                                      <MapPin className="w-3.5 h-3.5" />
+                                      {proj.booth}
+                                    </span>
+                                  )}
+                                </div>
                               )}
-                              {proj.booth && (
-                                <span className="inline-flex items-center gap-1 font-mono">
-                                  <MapPin className="w-3.5 h-3.5" />
-                                  {proj.booth}
-                                </span>
-                              )}
+                            </div>
+                          </div>
+
+                          {!proj.imageUrl && (
+                            <div
+                              className={`w-7 h-7 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                                isSelected
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-white border-slate-300 text-transparent'
+                              }`}
+                            >
+                              <Check className="w-4 h-4" weight="bold" />
                             </div>
                           )}
                         </div>
-                      </div>
 
-                      <div
-                        className={`w-7 h-7 rounded-md border-2 flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-blue-600 border-blue-600 text-white'
-                            : 'bg-white border-slate-300 text-transparent'
-                        }`}
-                      >
-                        <Check className="w-4 h-4" weight="bold" />
+                        {proj.description && (
+                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{proj.description}</p>
+                        )}
                       </div>
                     </div>
-
-                    {proj.description && (
-                      <p className="text-xs text-slate-600 leading-relaxed">{proj.description}</p>
-                    )}
                   </button>
                 );
               })}

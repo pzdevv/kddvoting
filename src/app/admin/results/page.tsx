@@ -3,12 +3,15 @@
 import { useState, useEffect } from 'react';
 import { ChartBar, ArrowsClockwise, Printer, Trophy, Trash } from '@phosphor-icons/react';
 import { ProjectSymbolIcon } from '@/components/ProjectSymbolIcon';
+import { ConfirmModal, type ModalState } from '@/components/admin/ConfirmModal';
 
 export default function AdminResultsPage() {
   const [elections, setElections] = useState<any[]>([]);
   const [selectedElectionId, setSelectedElectionId] = useState<string>('');
   const [resultsData, setResultsData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmModal, setConfirmModal] = useState<ModalState>({ open: false, title: '', message: '' });
+  const [modalLoading, setModalLoading] = useState(false);
 
   const fetchResults = async (electionId: string) => {
     if (!electionId) {
@@ -46,18 +49,36 @@ export default function AdminResultsPage() {
       });
   }, []);
 
-  const handleResetVotes = async () => {
+  const handleResetVotes = () => {
     if (!selectedElectionId) return;
-    if (!confirm('Clear all visitor votes for this event? This cannot be undone.')) return;
-
-    const res = await fetch(`/api/admin/results?electionId=${selectedElectionId}`, {
-      method: 'DELETE',
+    setConfirmModal({
+      open: true,
+      title: 'Clear All Votes',
+      message: 'Clear all visitor votes for this event? This cannot be undone.',
+      confirmLabel: 'Clear Votes',
+      variant: 'danger',
+      onConfirm: async () => {
+        setModalLoading(true);
+        try {
+          const res = await fetch(`/api/admin/results?electionId=${selectedElectionId}`, {
+            method: 'DELETE',
+          });
+          if (res.ok) {
+            fetchResults(selectedElectionId);
+            setConfirmModal((m) => ({ ...m, open: false }));
+          } else {
+            setConfirmModal({
+              open: true,
+              title: 'Reset Failed',
+              message: 'Failed to reset votes.',
+              variant: 'alert',
+            });
+          }
+        } finally {
+          setModalLoading(false);
+        }
+      },
     });
-    if (res.ok) {
-      fetchResults(selectedElectionId);
-    } else {
-      alert('Failed to reset votes');
-    }
   };
 
   const election = resultsData?.election;
@@ -188,8 +209,12 @@ export default function AdminResultsPage() {
                         >
                           <div className="flex items-center justify-between gap-4 mb-2">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-md bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                                <ProjectSymbolIcon symbol={proj.symbol} className="w-4 h-4" />
+                              <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
+                                {proj.imageUrl ? (
+                                  <img src={proj.imageUrl} alt={proj.title} className="w-full h-full object-cover" />
+                                ) : (
+                                  <ProjectSymbolIcon symbol={proj.symbol} className="w-4 h-4" />
+                                )}
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
@@ -235,6 +260,12 @@ export default function AdminResultsPage() {
           )}
         </div>
       )}
+
+      <ConfirmModal
+        modal={confirmModal}
+        loading={modalLoading}
+        onClose={() => setConfirmModal((m) => ({ ...m, open: false }))}
+      />
     </div>
   );
 }

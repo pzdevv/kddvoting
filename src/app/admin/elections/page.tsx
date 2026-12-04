@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Calendar, PencilSimple, Trash } from '@phosphor-icons/react';
+import { ConfirmModal, type ModalState } from '@/components/admin/ConfirmModal';
 
 export default function AdminEventsPage() {
   const [elections, setElections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [confirmModal, setConfirmModal] = useState<ModalState>({ open: false, title: '', message: '' });
+  const [modalLoading, setModalLoading] = useState(false);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -64,10 +67,20 @@ export default function AdminEventsPage() {
         fetchElections();
       } else {
         const err = await res.json();
-        alert(err.error || 'Failed to save event');
+        setConfirmModal({
+          open: true,
+          title: 'Save Failed',
+          message: err.error || 'Failed to save event.',
+          variant: 'alert',
+        });
       }
-    } catch (err) {
-      alert('Error saving event');
+    } catch {
+      setConfirmModal({
+        open: true,
+        title: 'Error',
+        message: 'Error saving event.',
+        variant: 'alert',
+      });
     }
   };
 
@@ -84,19 +97,43 @@ export default function AdminEventsPage() {
         await fetchElections();
       } else {
         const err = await res.json();
-        alert(err.error || 'Failed to update status');
+        setConfirmModal({
+          open: true,
+          title: 'Status Update Failed',
+          message: err.error || 'Failed to update status.',
+          variant: 'alert',
+        });
       }
-    } catch (err) {
-      alert('Error updating status');
+    } catch {
+      setConfirmModal({
+        open: true,
+        title: 'Error',
+        message: 'Error updating status.',
+        variant: 'alert',
+      });
     } finally {
       setStatusUpdating(false);
     }
   };
 
-  const handleDelete = async (election: any) => {
-    if (!confirm(`Delete event "${election.title}" and all its floors, projects, and votes?`)) return;
-    const res = await fetch(`/api/admin/elections/${election.id}`, { method: 'DELETE' });
-    if (res.ok) fetchElections();
+  const handleDelete = (election: any) => {
+    setConfirmModal({
+      open: true,
+      title: 'Delete Event',
+      message: `Delete event "${election.title}" and all its floors, projects, and votes?`,
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        setModalLoading(true);
+        try {
+          const res = await fetch(`/api/admin/elections/${election.id}`, { method: 'DELETE' });
+          if (res.ok) await fetchElections();
+        } finally {
+          setModalLoading(false);
+          setConfirmModal((m) => ({ ...m, open: false }));
+        }
+      },
+    });
   };
 
   return (
@@ -235,6 +272,12 @@ export default function AdminEventsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        modal={confirmModal}
+        loading={modalLoading}
+        onClose={() => setConfirmModal((m) => ({ ...m, open: false }))}
+      />
     </div>
   );
 }

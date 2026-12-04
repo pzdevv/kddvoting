@@ -13,11 +13,13 @@ import {
   ChartBar,
   NotePencil,
 } from '@phosphor-icons/react';
+import { ConfirmModal, type ModalState } from '@/components/admin/ConfirmModal';
 
 export default function AdminDashboardPage() {
   const [election, setElection] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [modal, setModal] = useState<ModalState>({ open: false, title: '', message: '' });
 
   const fetchDashboardData = async () => {
     if (statusUpdating) return;
@@ -64,19 +66,36 @@ export default function AdminDashboardPage() {
         const err = await res.json();
         setElection((prev: any) => ({ ...prev, status: previousStatus }));
         if (res.status === 401) {
-          alert('Admin session expired. Please log in again.');
-          window.location.href = '/admin/login';
+          setModal({
+            open: true,
+            title: 'Session Expired',
+            message: 'Admin session expired. Please sign in again.',
+            variant: 'alert',
+            onConfirm: () => {
+              window.location.href = '/admin/login';
+            },
+          });
           return;
         }
-        alert(err.error || 'Failed to update event status');
+        setModal({
+          open: true,
+          title: 'Update Failed',
+          message: err.error || 'Failed to update event status.',
+          variant: 'alert',
+        });
         return;
       }
 
       const updated = await res.json();
       setElection((prev: any) => ({ ...prev, status: updated.status }));
-    } catch (error) {
+    } catch {
       setElection((prev: any) => ({ ...prev, status: previousStatus }));
-      alert('Network error updating event status');
+      setModal({
+        open: true,
+        title: 'Network Error',
+        message: 'Network error updating event status.',
+        variant: 'alert',
+      });
     } finally {
       setStatusUpdating(false);
     }
@@ -253,6 +272,8 @@ export default function AdminDashboardPage() {
           <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900" />
         </Link>
       </div>
+
+      <ConfirmModal modal={modal} onClose={() => setModal((m) => ({ ...m, open: false }))} />
     </div>
   );
 }

@@ -10,8 +10,12 @@ import {
   MapPin,
   Users,
   ArrowSquareOut,
+  UploadSimple,
+  Image as ImageIcon,
+  X,
 } from '@phosphor-icons/react';
-import { ProjectSymbolIcon, SYMBOL_OPTIONS } from '@/components/ProjectSymbolIcon';
+import { ProjectSymbolIcon } from '@/components/ProjectSymbolIcon';
+import { ConfirmModal, type ModalState } from '@/components/admin/ConfirmModal';
 
 export default function AdminFloorsPage() {
   const [elections, setElections] = useState<any[]>([]);
@@ -34,7 +38,13 @@ export default function AdminFloorsPage() {
   const [projBooth, setProjBooth] = useState('');
   const [projDesc, setProjDesc] = useState('');
   const [projSymbol, setProjSymbol] = useState('laptop');
+  const [projImageUrl, setProjImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [projFloorId, setProjFloorId] = useState('');
+
+  const [confirmModal, setConfirmModal] = useState<ModalState>({ open: false, title: '', message: '' });
+  const [modalLoading, setModalLoading] = useState(false);
 
   const loadFloors = async (electionId: string) => {
     if (!electionId) return;
@@ -102,23 +112,47 @@ export default function AdminFloorsPage() {
         loadFloors(selectedElectionId);
       } else {
         const err = await res.json();
-        alert(err.error || 'Failed to save floor');
+        setConfirmModal({
+          open: true,
+          title: 'Save Failed',
+          message: err.error || 'Failed to save floor.',
+          variant: 'alert',
+        });
       }
-    } catch (err) {
-      alert('Error saving floor');
+    } catch {
+      setConfirmModal({
+        open: true,
+        title: 'Error',
+        message: 'Error saving floor.',
+        variant: 'alert',
+      });
     }
   };
 
-  const handleDeleteFloor = async (floor: any) => {
+  const handleDeleteFloor = (floor: any) => {
     const projCount = floor.projects?.length || 0;
     const msg =
       projCount > 0
         ? `Delete "${floor.name}" and its ${projCount} project(s)? This will also remove votes for those projects.`
         : `Delete "${floor.name}"?`;
-    if (!confirm(msg)) return;
 
-    const res = await fetch(`/api/admin/floors?id=${floor.id}`, { method: 'DELETE' });
-    if (res.ok) loadFloors(selectedElectionId);
+    setConfirmModal({
+      open: true,
+      title: 'Delete Floor',
+      message: msg,
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        setModalLoading(true);
+        try {
+          const res = await fetch(`/api/admin/floors?id=${floor.id}`, { method: 'DELETE' });
+          if (res.ok) loadFloors(selectedElectionId);
+        } finally {
+          setModalLoading(false);
+          setConfirmModal((m) => ({ ...m, open: false }));
+        }
+      },
+    });
   };
 
   // Project handlers
@@ -129,6 +163,8 @@ export default function AdminFloorsPage() {
     setProjBooth('');
     setProjDesc('');
     setProjSymbol('laptop');
+    setProjImageUrl(null);
+    setUploadError(null);
     setProjFloorId(defaultFloorId || floors[0]?.id || '');
     setShowProjectModal(true);
   };
@@ -140,12 +176,46 @@ export default function AdminFloorsPage() {
     setProjBooth(proj.booth || '');
     setProjDesc(proj.description || '');
     setProjSymbol(proj.symbol || 'laptop');
+    setProjImageUrl(proj.imageUrl || null);
+    setUploadError(null);
     setProjFloorId(proj.floorId);
     setShowProjectModal(true);
   };
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingImage(true);
+    setUploadError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setUploadError(data.error || 'Failed to upload photo.');
+        return;
+      }
+
+      setProjImageUrl(data.url);
+    } catch {
+      setUploadError('Network error uploading photo.');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingImage) return;
     try {
       const res = await fetch('/api/admin/projects', {
         method: editProjectId ? 'PUT' : 'POST',
@@ -157,6 +227,7 @@ export default function AdminFloorsPage() {
           booth: projBooth,
           description: projDesc,
           symbol: projSymbol,
+          imageUrl: projImageUrl,
           floorId: projFloorId,
           electionId: selectedElectionId,
         }),
@@ -167,17 +238,41 @@ export default function AdminFloorsPage() {
         loadFloors(selectedElectionId);
       } else {
         const err = await res.json();
-        alert(err.error || 'Failed to save project');
+        setConfirmModal({
+          open: true,
+          title: 'Save Failed',
+          message: err.error || 'Failed to save project.',
+          variant: 'alert',
+        });
       }
-    } catch (err) {
-      alert('Error saving project');
+    } catch {
+      setConfirmModal({
+        open: true,
+        title: 'Error',
+        message: 'Error saving project.',
+        variant: 'alert',
+      });
     }
   };
 
-  const handleDeleteProject = async (proj: any) => {
-    if (!confirm(`Delete project "${proj.title}"?`)) return;
-    const res = await fetch(`/api/admin/projects?id=${proj.id}`, { method: 'DELETE' });
-    if (res.ok) loadFloors(selectedElectionId);
+  const handleDeleteProject = (proj: any) => {
+    setConfirmModal({
+      open: true,
+      title: 'Delete Project',
+      message: `Delete project "${proj.title}"?`,
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        setModalLoading(true);
+        try {
+          const res = await fetch(`/api/admin/projects?id=${proj.id}`, { method: 'DELETE' });
+          if (res.ok) loadFloors(selectedElectionId);
+        } finally {
+          setModalLoading(false);
+          setConfirmModal((m) => ({ ...m, open: false }));
+        }
+      },
+    });
   };
 
   const totalProjects = floors.reduce((sum, f) => sum + (f.projects?.length || 0), 0);
@@ -339,8 +434,12 @@ export default function AdminFloorsPage() {
                           <div className="space-y-2">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-8 h-8 rounded-md bg-white border border-slate-200 text-blue-600 flex items-center justify-center shrink-0">
-                                  <ProjectSymbolIcon symbol={proj.symbol} className="w-4 h-4" />
+                                <div className="w-10 h-10 rounded-md bg-white border border-slate-200 text-blue-600 flex items-center justify-center shrink-0 overflow-hidden">
+                                  {proj.imageUrl ? (
+                                    <img src={proj.imageUrl} alt={proj.title} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <ProjectSymbolIcon symbol={proj.symbol} className="w-4 h-4" />
+                                  )}
                                 </div>
                                 <div className="min-w-0">
                                   <h3 className="text-sm font-bold text-slate-900 truncate">{proj.title}</h3>
@@ -543,28 +642,55 @@ export default function AdminFloorsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">Project icon</label>
-                <div className="grid grid-cols-6 gap-2">
-                  {SYMBOL_OPTIONS.map((opt) => {
-                    const Icon = opt.Icon;
-                    const selected = projSymbol === opt.id;
-                    return (
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">Project photo</label>
+                {projImageUrl ? (
+                  <div className="flex items-center gap-3 p-3 bg-white border border-slate-300 rounded-lg">
+                    <img
+                      src={projImageUrl}
+                      alt="Project preview"
+                      className="w-16 h-16 rounded-md object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+                      <label className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-md inline-flex items-center gap-1.5 cursor-pointer">
+                        <UploadSimple className="w-3.5 h-3.5" />
+                        <span>{uploadingImage ? 'Uploading...' : 'Replace'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          disabled={uploadingImage}
+                          className="hidden"
+                        />
+                      </label>
                       <button
-                        key={opt.id}
                         type="button"
-                        onClick={() => setProjSymbol(opt.id)}
-                        title={opt.label}
-                        className={`p-2 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
+                        onClick={() => setProjImageUrl(null)}
+                        disabled={uploadingImage}
+                        className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-medium rounded-md inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Icon className="w-4 h-4" />
+                        <X className="w-3.5 h-3.5" />
+                        <span>Remove</span>
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center gap-1.5 p-5 bg-white border border-dashed border-slate-300 hover:border-slate-900 rounded-lg cursor-pointer transition-colors">
+                    <ImageIcon className="w-6 h-6 text-slate-400" />
+                    <span className="text-xs font-medium text-slate-700">
+                      {uploadingImage ? 'Uploading to Supabase...' : 'Click to upload project photo'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      disabled={uploadingImage}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+                {uploadError && (
+                  <p className="text-xs text-red-600 mt-1.5 font-medium">{uploadError}</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -577,7 +703,8 @@ export default function AdminFloorsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md text-xs cursor-pointer"
+                  disabled={uploadingImage}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded-md text-xs cursor-pointer"
                 >
                   {editProjectId ? 'Save project' : 'Add project'}
                 </button>
@@ -586,6 +713,12 @@ export default function AdminFloorsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        modal={confirmModal}
+        loading={modalLoading}
+        onClose={() => setConfirmModal((m) => ({ ...m, open: false }))}
+      />
     </div>
   );
 }

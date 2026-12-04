@@ -10,6 +10,7 @@ const projectSchema = z.object({
   booth: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
   symbol: z.string().optional().nullable(),
+  imageUrl: z.string().optional().nullable(),
   floorId: z.string().min(1, 'Floor is required'),
   electionId: z.string().min(1, 'Event ID is required'),
 });
@@ -63,6 +64,7 @@ export async function POST(req: Request) {
         booth: parsed.data.booth?.trim() || null,
         description: parsed.data.description?.trim() || null,
         symbol: parsed.data.symbol?.trim() || 'laptop',
+        imageUrl: parsed.data.imageUrl?.trim() || null,
         floorId: parsed.data.floorId,
         electionId: parsed.data.electionId,
       },
@@ -106,6 +108,7 @@ export async function PUT(req: Request) {
         booth: parsed.data.booth?.trim() || null,
         description: parsed.data.description?.trim() || null,
         symbol: parsed.data.symbol?.trim() || 'laptop',
+        imageUrl: parsed.data.imageUrl?.trim() || null,
         floorId: parsed.data.floorId,
       },
     });

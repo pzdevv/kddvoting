@@ -50,6 +50,7 @@ model Project {
   booth       String?
   description String?
   symbol      String?  @default("laptop")
+  imageUrl    String?
   floorId     String
   floor       Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
   electionId  String
